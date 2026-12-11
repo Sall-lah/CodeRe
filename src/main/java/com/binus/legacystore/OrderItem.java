@@ -36,6 +36,14 @@ public class OrderItem {
         return productName;
     }
 
+    /** Returns the product name truncated to fit fixed-width invoice columns. */
+    public String getDisplayName(int maxLength) {
+        if (productName != null && productName.length() > maxLength) {
+            return productName.substring(0, maxLength);
+        }
+        return productName;
+    }
+
     /** Returns the ordered quantity. */
     public int getQuantity() {
         return quantity;

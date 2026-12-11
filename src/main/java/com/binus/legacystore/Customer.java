@@ -201,6 +201,16 @@ public class Customer {
         this.orderHistory.add(orderId);
     }
 
+    /**
+     * Formats the customer's shipping address block so document generators do not reach into
+     * individual address fields (eliminates Feature Envy).
+     */
+    public String formatShippingAddress() {
+        return "  " + street + "\n"
+             + "  " + city + ", " + postalCode + "\n"
+             + "  " + country + "\n";
+    }
+
     /** Returns the human-readable label for this customer's tier. */
     public String getCustomerTypeLabel() {
         if (customerType == 1) return "REGULAR";

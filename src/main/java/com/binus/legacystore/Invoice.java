@@ -28,9 +28,7 @@ public class Invoice {
         sb.append("  ").append(customer.getPhoneNumber()).append("\n");
         sb.append("\n");
         sb.append("Shipping Address:\n");
-        sb.append("  ").append(customer.getStreet()).append("\n");
-        sb.append("  ").append(customer.getCity()).append(", ").append(customer.getPostalCode()).append("\n");
-        sb.append("  ").append(customer.getCountry()).append("\n");
+        sb.append(customer.formatShippingAddress());
         sb.append("----------------------------------------------------\n");
 
         if (customer.getCustomerType() == 3) {
@@ -48,12 +46,8 @@ public class Invoice {
         sb.append(String.format("%-30s %5s %12s %12s\n", "Item", "Qty", "Unit Price", "Subtotal"));
         sb.append("----------------------------------------------------\n");
         for (OrderItem item : order.getItems()) {
-            String name = item.getProductName();
-            if (name.length() > 28) {
-                name = name.substring(0, 28);
-            }
             sb.append(String.format("%-30s %5d %12.2f %12.2f\n",
-                name, item.getQuantity(), item.getUnitPrice(), item.getSubtotal()));
+                item.getDisplayName(28), item.getQuantity(), item.getUnitPrice(), item.getSubtotal()));
         }
         sb.append("----------------------------------------------------\n");
 
