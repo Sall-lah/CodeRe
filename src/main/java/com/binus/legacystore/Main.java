@@ -92,9 +92,35 @@ public class Main {
             manager.cancelOrder(citraOrder.getOrderId());
         }
 
+        // Loyalty Points Acceptance Scenarios (NEW_FEATURE_SPEC.md Section 6)
+        System.out.println("\n--- LOYALTY POINTS PROGRAM DEMO ---");
+        System.out.println("Alice (MEMBER) points after initial order: " + alice.getLoyaltyPoints());
+
+        // Scenario 2: Alice redeems 1,000 points (Rp 100,000 discount) on a subsequent order
+        Map<Integer, Integer> aliceRedeemCart = new HashMap<>();
+        aliceRedeemCart.put(102, 1); // Rp 350,000 -> max redeemable 1,700 pts
+        Order aliceRedeemOrder = manager.createOrder(
+            1, aliceRedeemCart, "CASH", "PICKUP", null, false, null, 1_000);
+        if (aliceRedeemOrder != null) {
+            System.out.println("Alice points after redeeming 1,000 pts: " + alice.getLoyaltyPoints());
+            System.out.println(invoice.generateInvoice(aliceRedeemOrder, alice));
+        }
+
+        // Scenario 4: Enable Double Points promotion and place an order
+        manager.setDoublePointsEnabled(true);
+        Map<Integer, Integer> bobDoubleCart = new HashMap<>();
+        bobDoubleCart.put(201, 2); // Rp 900,000 -> VIP 2x -> doubled to 360 pts
+        Order bobDoubleOrder = manager.createOrder(
+            2, bobDoubleCart, "CASH", "PICKUP", null, false, null);
+        if (bobDoubleOrder != null) {
+            System.out.println("Bob (VIP) points earned during Double Points Day: " + bobDoubleOrder.getPointsEarned());
+        }
+        manager.setDoublePointsEnabled(false);
+
         ReportGenerator rg = new ReportGenerator();
         System.out.println(rg.generateSalesReport(manager.getAllOrders(), manager.getAllCustomers()));
         System.out.println(rg.generateCustomerReport(manager.getAllCustomers(), manager.getAllOrders()));
         System.out.println(rg.generateInventoryReport(manager.getAllProducts()));
+        System.out.println(rg.generateLoyaltyReport(manager.getAllCustomers()));
     }
 }

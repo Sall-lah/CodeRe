@@ -25,6 +25,6 @@ public class ReportGenerator {
 
     /** Generates a loyalty report for active customers (FR-8). */
     public String generateLoyaltyReport(List<Customer> customers) {
-        return "";
+        return new LoyaltyReport(customers).generate();
     }
 }
