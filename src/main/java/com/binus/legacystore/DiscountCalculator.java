@@ -50,6 +50,11 @@ public class DiscountCalculator {
              + calculateCouponDiscount(couponCode, subtotal, customer);
     }
 
+    /** Combines customer-tier discount, coupon discount, and loyalty redemption discount (FR-5). */
+    public double calculateTotalDiscount(Customer customer, double subtotal, String couponCode, double redemptionDiscount) {
+        return calculateTotalDiscount(customer, subtotal, couponCode) + Math.max(0, redemptionDiscount);
+    }
+
     /** Checks whether the given coupon code is recognized by the store. */
     public boolean isCouponValid(String couponCode) {
         if (couponCode == null) {
