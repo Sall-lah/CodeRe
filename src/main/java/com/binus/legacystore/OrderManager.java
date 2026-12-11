@@ -2,20 +2,25 @@ package com.binus.legacystore;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Coordinates customer orders, inventory updates, payments, and order lifecycle transitions.
+ */
 public class OrderManager {
 
-    public List<Order> orders = new ArrayList<>();
-    public List<Customer> customers = new ArrayList<>();
-    public List<Product> products = new ArrayList<>();
+    private final List<Order> orders = new ArrayList<>();
+    private final List<Customer> customers = new ArrayList<>();
+    private final List<Product> products = new ArrayList<>();
 
     private int nextOrderId = 1001;
 
-    private EmailService emailService = new EmailService();
-    private Logger logger = new Logger("[ORDER]");
+    private final EmailService emailService = new EmailService();
+    private final Logger logger = new Logger("[ORDER]");
 
+    /** Creates and processes a customer order, reserving stock and charging payment. */
     public Order createOrder(int customerId,
                              Map<Integer, Integer> productQuantities,
                              String paymentType,
@@ -24,25 +29,19 @@ public class OrderManager {
                              boolean isGift,
                              String giftMessage) {
 
-        Customer customer = null;
-        for (Customer c : customers) {
-            if (c.id == customerId) {
-                customer = c;
-                break;
-            }
-        }
+        Customer customer = findCustomer(customerId);
         if (customer == null) {
             logger.log("ERROR: Customer not found: " + customerId);
             return null;
         }
-        if (!customer.isActive) {
+        if (!customer.isActive()) {
             logger.log("ERROR: Customer is inactive");
             return null;
         }
 
         Order order = new Order();
-        order.orderId = nextOrderId++;
-        order.customerId = customerId;
+        order.setOrderId(nextOrderId++);
+        order.setCustomerId(customerId);
 
         double subtotal = 0;
         double totalWeight = 0;
@@ -51,56 +50,45 @@ public class OrderManager {
             int productId = entry.getKey();
             int quantity = entry.getValue();
 
-            Product product = null;
-            for (Product p : products) {
-                if (p.productId == productId) {
-                    product = p;
-                    break;
-                }
-            }
+            Product product = findProduct(productId);
             if (product == null) {
                 logger.log("Product not found: " + productId);
                 continue;
             }
-            if (!product.isAvailable) {
-                logger.log("Product not available: " + product.name);
+            if (!product.isAvailable()) {
+                logger.log("Product not available: " + product.getName());
                 continue;
             }
-            if (product.stockQuantity < quantity) {
-                logger.log("Insufficient stock for: " + product.name);
+            if (product.getStockQuantity() < quantity) {
+                logger.log("Insufficient stock for: " + product.getName());
                 continue;
             }
 
-            OrderItem item = new OrderItem();
-            item.productId = productId;
-            item.productName = product.name;
-            item.quantity = quantity;
-            item.unitPrice = product.price;
-            item.subtotal = product.price * quantity;
-            order.items.add(item);
+            OrderItem item = new OrderItem(productId, product.getName(), quantity, product.getPrice());
+            order.addItem(item);
 
-            subtotal += item.subtotal;
-            totalWeight += product.weight * quantity;
+            subtotal += item.getSubtotal();
+            totalWeight += product.getWeight() * quantity;
 
-            product.stockQuantity -= quantity;
+            product.adjustStock(-quantity);
         }
 
-        if (order.items.isEmpty()) {
+        if (order.getItems().isEmpty()) {
             logger.log("ERROR: No valid items in order");
             return null;
         }
 
         double discount = 0;
-        if (customer.customerType == 1) {
+        if (customer.getCustomerType() == 1) {
             discount = 0;
-        } else if (customer.customerType == 2) {
+        } else if (customer.getCustomerType() == 2) {
             discount = subtotal * 0.05;
-        } else if (customer.customerType == 3) {
+        } else if (customer.getCustomerType() == 3) {
             discount = subtotal * 0.10;
             if (subtotal > 1000000) {
                 discount = subtotal * 0.15;
             }
-        } else if (customer.customerType == 4) {
+        } else if (customer.getCustomerType() == 4) {
             discount = subtotal * 0.08;
             if (subtotal > 5000000) {
                 discount = subtotal * 0.12;
@@ -115,7 +103,7 @@ public class OrderManager {
             } else if (couponCode.equals("FREESHIP")) {
                 // free shipping handled below
             } else if (couponCode.equals("NEWUSER")) {
-                if (customer.yearJoined == Calendar.getInstance().get(Calendar.YEAR)) {
+                if (customer.getYearJoined() == Calendar.getInstance().get(Calendar.YEAR)) {
                     discount += subtotal * 0.15;
                 }
             }
@@ -138,7 +126,7 @@ public class OrderManager {
             shipping = 0;
         }
 
-        double tax = (subtotal - discount) * 0.11;
+        double tax = (subtotal - discount) * SystemConstants.TAX_RATE;
         double total = subtotal - discount + shipping + tax;
 
         boolean paymentSuccess = false;
@@ -156,134 +144,143 @@ public class OrderManager {
         }
 
         if (!paymentSuccess) {
-            for (OrderItem item : order.items) {
-                for (Product p : products) {
-                    if (p.productId == item.productId) {
-                        p.stockQuantity += item.quantity;
-                        break;
-                    }
+            for (OrderItem item : order.getItems()) {
+                Product p = findProduct(item.getProductId());
+                if (p != null) {
+                    p.adjustStock(item.getQuantity());
                 }
             }
             logger.log("Payment failed for order");
             return null;
         }
 
-        order.subtotal = subtotal;
-        order.discount = discount;
-        order.shipping = shipping;
-        order.tax = tax;
-        order.total = total;
-        order.paymentType = paymentType;
-        order.shippingMethod = shippingMethod;
-        order.couponCode = couponCode;
-        order.status = "PAID";
-        order.isGift = isGift;
-        order.giftMessage = giftMessage;
+        order.setSubtotal(subtotal);
+        order.setDiscount(discount);
+        order.setShipping(shipping);
+        order.setTax(tax);
+        order.setTotal(total);
+        order.setPaymentType(paymentType);
+        order.setShippingMethod(shippingMethod);
+        order.setCouponCode(couponCode);
+        order.setStatus("PAID");
+        order.setGift(isGift);
+        order.setGiftMessage(giftMessage);
 
-        customer.totalSpent += total;
-        customer.orderHistory.add(order.orderId);
+        customer.adjustTotalSpent(total);
+        customer.addOrderToHistory(order.getOrderId());
 
         orders.add(order);
 
         emailService.sendOrderConfirmation(customer, order);
 
-        logger.log("Order created: " + order.orderId + " for " + customer.name);
+        logger.log("Order created: " + order.getOrderId() + " for " + customer.getName());
         return order;
     }
 
+    /** Registers a customer in the store directory. */
     public void addCustomer(Customer c) {
         customers.add(c);
     }
 
+    /** Adds a product to the store catalog. */
     public void addProduct(Product p) {
         products.add(p);
     }
 
+    /** Finds a registered customer by ID, or returns null if absent. */
     public Customer findCustomer(int customerId) {
         for (Customer c : customers) {
-            if (c.id == customerId) return c;
+            if (c.getId() == customerId) return c;
         }
         return null;
     }
 
+    /** Finds a catalog product by ID, or returns null if absent. */
     public Product findProduct(int productId) {
         for (Product p : products) {
-            if (p.productId == productId) return p;
+            if (p.getProductId() == productId) return p;
         }
         return null;
     }
 
+    /** Finds a recorded order by ID, or returns null if absent. */
     public Order findOrder(int orderId) {
         for (Order o : orders) {
-            if (o.orderId == orderId) return o;
+            if (o.getOrderId() == orderId) return o;
         }
         return null;
     }
 
+    /** Cancels an unshipped order, restoring reserved stock and reversing customer spend. */
     public boolean cancelOrder(int orderId) {
         Order order = findOrder(orderId);
         if (order == null) {
             logger.log("Order not found: " + orderId);
             return false;
         }
-        if (order.status.equals("SHIPPED") || order.status.equals("DELIVERED")) {
-            logger.log("Cannot cancel order in status: " + order.status);
+        if (order.getStatus().equals("SHIPPED") || order.getStatus().equals("DELIVERED")) {
+            logger.log("Cannot cancel order in status: " + order.getStatus());
             return false;
         }
 
-        for (OrderItem item : order.items) {
-            Product p = findProduct(item.productId);
+        for (OrderItem item : order.getItems()) {
+            Product p = findProduct(item.getProductId());
             if (p != null) {
-                p.stockQuantity += item.quantity;
+                p.adjustStock(item.getQuantity());
             }
         }
 
-        Customer c = findCustomer(order.customerId);
+        Customer c = findCustomer(order.getCustomerId());
         if (c != null) {
-            c.totalSpent -= order.total;
+            c.adjustTotalSpent(-order.getTotal());
         }
 
-        order.status = "CANCELLED";
+        order.setStatus("CANCELLED");
         logger.log("Order cancelled: " + orderId);
         return true;
     }
 
+    /** Marks a PAID order as SHIPPED and sends a shipment notification email. */
     public boolean shipOrder(int orderId, String trackingNumber) {
         Order order = findOrder(orderId);
         if (order == null) return false;
-        if (!order.status.equals("PAID")) {
+        if (!order.getStatus().equals("PAID")) {
             logger.log("Order not in PAID status: " + orderId);
             return false;
         }
-        order.status = "SHIPPED";
-        order.trackingNumber = trackingNumber;
-        order.shippedDate = new java.util.Date();
-        Customer c = findCustomer(order.customerId);
+        order.setStatus("SHIPPED");
+        order.setTrackingNumber(trackingNumber);
+        order.setShippedDate(new java.util.Date());
+        Customer c = findCustomer(order.getCustomerId());
         if (c != null) {
             emailService.sendShipmentNotification(c, order);
         }
         return true;
     }
 
+    /** Returns an unmodifiable view of all recorded orders. */
     public List<Order> getAllOrders() {
-        return orders;
+        return Collections.unmodifiableList(orders);
     }
 
+    /** Returns an unmodifiable view of all registered customers. */
     public List<Customer> getAllCustomers() {
-        return customers;
+        return Collections.unmodifiableList(customers);
     }
 
+    /** Returns an unmodifiable view of all catalog products. */
     public List<Product> getAllProducts() {
-        return products;
+        return Collections.unmodifiableList(products);
     }
 
+    /** Recomputes total non-cancelled order value for a customer. */
     public double getCustomerTotalSpent(int customerId) {
         Customer c = findCustomer(customerId);
         if (c == null) return 0;
         double total = 0;
         for (Order o : orders) {
-            if (o.customerId == customerId && !o.status.equals("CANCELLED")) {
-                total += o.total;
+            if (o.getCustomerId() == customerId && !o.getStatus().equals("CANCELLED")) {
+                total += o.getTotal();
             }
         }
         return total;

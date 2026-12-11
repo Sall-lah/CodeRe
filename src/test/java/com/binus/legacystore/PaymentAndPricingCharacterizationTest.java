@@ -83,17 +83,17 @@ class PaymentAndPricingCharacterizationTest {
         ReportGenerator generator = new ReportGenerator();
 
         Customer alice = new Customer(1, "Alice", "alice@example.com", 2);
-        alice.totalSpent = 500_000;
+        alice.setTotalSpent(500_000);
 
         Order paid = new Order();
-        paid.orderId = 1001;
-        paid.status = "PAID";
-        paid.total = 500_000;
+        paid.setOrderId(1001);
+        paid.setStatus("PAID");
+        paid.setTotal(500_000);
 
         Order cancelled = new Order();
-        cancelled.orderId = 1002;
-        cancelled.status = "CANCELLED";
-        cancelled.total = 300_000;
+        cancelled.setOrderId(1002);
+        cancelled.setStatus("CANCELLED");
+        cancelled.setTotal(300_000);
 
         Product mouse = new Product(101, "Mouse", 100_000, 1, 0.2, 5);
 
