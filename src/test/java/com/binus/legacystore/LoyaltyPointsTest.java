@@ -8,6 +8,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * TDD unit and integration tests for the Customer Loyalty Points Program (FR-1 through FR-8).
@@ -86,5 +87,63 @@ class LoyaltyPointsTest {
         Order order = manager.createOrder(2, cart, "CASH", "PICKUP", null, false, null);
         assertNotNull(order);
         assertEquals(60, member.getLoyaltyPoints());
+    }
+
+    @Test
+    void redeemingPointsStacksDiscountWithTierAndCouponAndUpdatesBalance() {
+        // Give member 1,500 points first via a Rp 10,000,000 order (10,000,000 / 10,000 * 1.5 = 1,500)
+        Product expensive = new Product(103, "Monitor", 10_000_000, 1, 3.0, 10);
+        manager.addProduct(expensive);
+        Map<Integer, Integer> seedCart = new HashMap<>();
+        seedCart.put(103, 1);
+        assertNotNull(manager.createOrder(2, seedCart, "BANK_TRANSFER", "PICKUP", null, false, null));
+        assertEquals(1_500, member.getLoyaltyPoints());
+
+        // Order subtotal Rp 200,000 -> max redeemable = floor((200,000*0.5)/10,000)*100 = 1,000 pts = Rp 100,000
+        // Plus MEMBER 5% (Rp 10,000) + DISKON10 10% (Rp 20,000) = total discount Rp 130,000
+        Map<Integer, Integer> cart = new HashMap<>();
+        cart.put(102, 2);
+        Order order = manager.createOrder(2, cart, "CASH", "PICKUP", "DISKON10", false, null, 1_000);
+
+        assertNotNull(order);
+        assertEquals(130_000, order.getDiscount(), 0.01);
+        assertEquals(1_000, order.getPointsRedeemed());
+        assertEquals(30, order.getPointsEarned());
+        assertEquals(1_500 - 1_000 + 30, member.getLoyaltyPoints());
+    }
+
+    @Test
+    void redemptionExceedingFiftyPercentCapOrBalanceRejectsOrderAndRestoresStock() {
+        member.getLoyaltyAccount().addEarnedPoints(1_500);
+
+        Map<Integer, Integer> cart = new HashMap<>();
+        cart.put(102, 2); // subtotal 200,000 -> max redeemable is 1,000 pts
+        int stockBefore = item100k.getStockQuantity();
+
+        // 1,100 exceeds 50% cap (1,000)
+        assertNull(manager.createOrder(2, cart, "CASH", "PICKUP", null, false, null, 1_100));
+        assertEquals(stockBefore, item100k.getStockQuantity());
+        assertEquals(1_500, member.getLoyaltyPoints());
+
+        // 2,000 exceeds customer's balance
+        assertNull(manager.createOrder(2, cart, "CASH", "PICKUP", null, false, null, 2_000));
+        assertEquals(stockBefore, item100k.getStockQuantity());
+        assertEquals(1_500, member.getLoyaltyPoints());
+    }
+
+    @Test
+    void failedPaymentRestoresRedeemedPointsAndStock() {
+        Product expensive = new Product(104, "Workstation", 25_000_000, 1, 5.0, 5);
+        manager.addProduct(expensive);
+        regular.getLoyaltyAccount().addEarnedPoints(500);
+
+        Map<Integer, Integer> cart = new HashMap<>();
+        cart.put(104, 1); // exceeds E_WALLET limit (20,000,000)
+
+        Order failed = manager.createOrder(1, cart, "E_WALLET", "PICKUP", null, false, null, 500);
+
+        assertNull(failed);
+        assertEquals(5, expensive.getStockQuantity());
+        assertEquals(500, regular.getLoyaltyPoints());
     }
 }

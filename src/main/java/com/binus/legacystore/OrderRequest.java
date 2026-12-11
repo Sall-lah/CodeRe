@@ -15,8 +15,9 @@ public class OrderRequest {
     private final String couponCode;
     private final boolean gift;
     private final String giftMessage;
+    private final int pointsToRedeem;
 
-    /** Creates an order request with all checkout details. */
+    /** Creates an order request with zero points redeemed. */
     public OrderRequest(int customerId,
                         Map<Integer, Integer> productQuantities,
                         String paymentType,
@@ -24,6 +25,18 @@ public class OrderRequest {
                         String couponCode,
                         boolean gift,
                         String giftMessage) {
+        this(customerId, productQuantities, paymentType, shippingMethod, couponCode, gift, giftMessage, 0);
+    }
+
+    /** Creates an order request with all checkout details including optional loyalty point redemption. */
+    public OrderRequest(int customerId,
+                        Map<Integer, Integer> productQuantities,
+                        String paymentType,
+                        String shippingMethod,
+                        String couponCode,
+                        boolean gift,
+                        String giftMessage,
+                        int pointsToRedeem) {
         this.customerId = customerId;
         this.productQuantities = productQuantities;
         this.paymentType = paymentType;
@@ -31,6 +44,7 @@ public class OrderRequest {
         this.couponCode = couponCode;
         this.gift = gift;
         this.giftMessage = giftMessage;
+        this.pointsToRedeem = pointsToRedeem;
     }
 
     /** Returns the customer ID placing the order. */
@@ -66,5 +80,10 @@ public class OrderRequest {
     /** Returns the optional gift message. */
     public String getGiftMessage() {
         return giftMessage;
+    }
+
+    /** Returns the number of loyalty points requested for redemption on this order. */
+    public int getPointsToRedeem() {
+        return pointsToRedeem;
     }
 }
