@@ -28,10 +28,9 @@ public class EmailService {
         body.append("Thank you for your order!\n\n");
         body.append("Order #: ").append(order.getOrderId()).append("\n");
         body.append("Date: ").append(order.getOrderDate()).append("\n");
-        if (customer.getCustomerType() == 3) {
-            body.append("VIP Customer - Thank you for your loyalty!\n");
-        } else if (customer.getCustomerType() == 2) {
-            body.append("Member Customer - Enjoy your 5% discount!\n");
+        CustomerType type = customer.getCustomerTypeEnum();
+        if (type != null) {
+            body.append(type.getEmailGreeting());
         }
         body.append("\nItems:\n");
         for (OrderItem item : order.getItems()) {
