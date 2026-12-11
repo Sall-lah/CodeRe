@@ -7,8 +7,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * TDD unit and integration tests for the Customer Loyalty Points Program (FR-1 through FR-8).
@@ -145,5 +147,54 @@ class LoyaltyPointsTest {
         assertNull(failed);
         assertEquals(5, expensive.getStockQuantity());
         assertEquals(500, regular.getLoyaltyPoints());
+    }
+
+    @Test
+    void cancellingOrderRevokesEarnedPointsAndRestoresRedeemedPoints() {
+        member.getLoyaltyAccount().addEarnedPoints(500);
+
+        Map<Integer, Integer> cart = new HashMap<>();
+        cart.put(102, 2); // subtotal 200,000 -> earns 30 pts, redeems 300 pts
+        Order order = manager.createOrder(2, cart, "CASH", "PICKUP", null, false, null, 300);
+
+        assertNotNull(order);
+        assertEquals(500 - 300 + 30, member.getLoyaltyPoints());
+
+        assertTrue(manager.cancelOrder(order.getOrderId()));
+        assertEquals(500, member.getLoyaltyPoints());
+        assertEquals(500, member.getLoyaltyAccount().getLifetimeEarned());
+        assertEquals(0, member.getLoyaltyAccount().getLifetimeRedeemed());
+    }
+
+    @Test
+    void invoiceDisplaysPointsEarnedAndPointsRedeemed() {
+        member.getLoyaltyAccount().addEarnedPoints(400);
+        Map<Integer, Integer> cart = new HashMap<>();
+        cart.put(102, 2); // 200,000 -> earns 30 pts, redeems 200 pts
+
+        Order order = manager.createOrder(2, cart, "CASH", "PICKUP", null, false, null, 200);
+        String invoiceText = new Invoice().generateInvoice(order, member);
+
+        assertTrue(invoiceText.contains("Points Redeemed: 200"));
+        assertTrue(invoiceText.contains("Points Earned: 30"));
+    }
+
+    @Test
+    void loyaltyReportListsOnlyActiveCustomersWithBalanceEarnedAndRedeemed() {
+        member.getLoyaltyAccount().addEarnedPoints(400);
+        Map<Integer, Integer> cart = new HashMap<>();
+        cart.put(102, 2); // earns 30, redeems 200 -> balance 230, earned 430, redeemed 200
+        manager.createOrder(2, cart, "CASH", "PICKUP", null, false, null, 200);
+
+        regular.setActive(false);
+
+        String report = new ReportGenerator().generateLoyaltyReport(manager.getAllCustomers());
+
+        assertTrue(report.contains("LOYALTY REPORT"));
+        assertTrue(report.contains("Alice"));
+        assertTrue(report.contains("Balance: 230"));
+        assertTrue(report.contains("Earned: 430"));
+        assertTrue(report.contains("Redeemed: 200"));
+        assertFalse(report.contains("Citra"));
     }
 }

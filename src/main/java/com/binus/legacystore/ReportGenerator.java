@@ -22,4 +22,9 @@ public class ReportGenerator {
     public String generateInventoryReport(List<Product> products) {
         return new InventoryReport(products).generate();
     }
+
+    /** Generates a loyalty report for active customers (FR-8). */
+    public String generateLoyaltyReport(List<Customer> customers) {
+        return "";
+    }
 }

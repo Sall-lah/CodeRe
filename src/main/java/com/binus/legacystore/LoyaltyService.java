@@ -104,4 +104,13 @@ public class LoyaltyService {
         order.setPointsEarned(earned);
         return earned;
     }
+
+    /**
+     * Reverses loyalty points when an order is cancelled: revokes earned points
+     * and restores redeemed points (FR-7).
+     */
+    public void reversePointsForCancellation(Customer customer, Order order) {
+        customer.getLoyaltyAccount().revokeEarnedPoints(order.getPointsEarned());
+        customer.getLoyaltyAccount().restoreRedeemedPoints(order.getPointsRedeemed());
+    }
 }
