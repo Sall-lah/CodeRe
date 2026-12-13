@@ -1,9 +1,13 @@
 package com.binus.legacystore;
 
+/**
+ * Processes customer payments according to the chosen payment type and transaction limits.
+ */
 public class PaymentProcessor {
 
-    private Logger logger = new Logger("[PAY]");
+    private final Logger logger = new Logger("[PAY]");
 
+    /** Routes payment execution to the handler matching the given payment type. */
     public boolean processPayment(String paymentType, Customer customer, double amount) {
         boolean success;
         if (paymentType.equals("CASH")) {
@@ -21,13 +25,15 @@ public class PaymentProcessor {
         return success;
     }
 
+    /** Processes an immediate cash payment. */
     public boolean processCash(double amount) {
         logger.log("Processing CASH payment of Rp " + amount);
         return true;
     }
 
+    /** Processes a credit card payment while enforcing the Rp 100,000,000 limit. */
     public boolean processCreditCard(Customer customer, double amount) {
-        logger.log("Processing CREDIT_CARD payment for " + customer.name + " of Rp " + amount);
+        logger.log("Processing CREDIT_CARD payment for " + customer.getName() + " of Rp " + amount);
         if (amount > 100000000) {
             logger.log("Amount exceeds credit card limit");
             return false;
@@ -35,29 +41,19 @@ public class PaymentProcessor {
         return true;
     }
 
+    /** Processes a bank transfer payment. */
     public boolean processBankTransfer(Customer customer) {
-        logger.log("Processing BANK_TRANSFER for " + customer.name);
+        logger.log("Processing BANK_TRANSFER for " + customer.getName());
         return true;
     }
 
+    /** Processes an e-wallet payment while enforcing the Rp 20,000,000 limit. */
     public boolean handleEWallet(double amount, Customer customer) {
-        logger.log("Handling E_WALLET payment of Rp " + amount + " for " + customer.name);
+        logger.log("Handling E_WALLET payment of Rp " + amount + " for " + customer.getName());
         if (amount > 20000000) {
             logger.log("Amount exceeds e-wallet limit");
             return false;
         }
         return true;
-    }
-
-    public boolean refundPayment(String paymentType, Customer customer, double amount) {
-        logger.log("Refund requested for " + paymentType + " of Rp " + amount);
-        // TODO: implement actual refund logic
-        return true;
-    }
-
-    public String lastTransactionId;
-
-    public String getLastTransactionId() {
-        return lastTransactionId;
     }
 }

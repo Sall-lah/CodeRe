@@ -20,26 +20,26 @@ class InvoiceCharacterizationTest {
         invoice = new Invoice();
 
         customer = new Customer(1, "Bob Santoso", "bob@example.com", 3);
-        customer.phoneNumber = "0813-1111-2222";
-        customer.street = "Jl. Thamrin No. 5";
-        customer.city = "Jakarta";
-        customer.postalCode = "10310";
-        customer.country = "Indonesia";
+        customer.setPhoneNumber("0813-1111-2222");
+        customer.setStreet("Jl. Thamrin No. 5");
+        customer.setCity("Jakarta");
+        customer.setPostalCode("10310");
+        customer.setCountry("Indonesia");
 
         order = new Order();
-        order.orderId = 1001;
-        order.customerId = 1;
-        order.items.add(new OrderItem(101, "Super Long Mechanical Keyboard Name Extra", 2, 500_000));
-        order.subtotal = 1_000_000;
-        order.discount = 100_000;
-        order.shipping = 25_000;
-        order.tax = 99_000;
-        order.total = 1_024_000;
-        order.paymentType = "CREDIT_CARD";
-        order.shippingMethod = "EXPRESS";
-        order.status = "PAID";
-        order.isGift = true;
-        order.giftMessage = "Enjoy your gift!";
+        order.setOrderId(1001);
+        order.setCustomerId(1);
+        order.addItem(new OrderItem(101, "Super Long Mechanical Keyboard Name Extra", 2, 500_000));
+        order.setSubtotal(1_000_000);
+        order.setDiscount(100_000);
+        order.setShipping(25_000);
+        order.setTax(99_000);
+        order.setTotal(1_024_000);
+        order.setPaymentType("CREDIT_CARD");
+        order.setShippingMethod("EXPRESS");
+        order.setStatus("PAID");
+        order.setGift(true);
+        order.setGiftMessage("Enjoy your gift!");
     }
 
     @Test
@@ -51,7 +51,7 @@ class InvoiceCharacterizationTest {
         assertTrue(output.contains("Bob Santoso"));
         assertTrue(output.contains("Jl. Thamrin No. 5"));
         assertTrue(output.contains(">>> VIP CUSTOMER <<<"));
-        assertTrue(output.contains("Super Long Mechanical Keyboa")); // 28-char truncation
+        assertTrue(output.contains("Super Long Mechanical Keyboa"));
         assertTrue(output.contains("Discount:"));
         assertTrue(output.contains("TOTAL (IDR):"));
         assertTrue(output.contains("*** GIFT ORDER ***"));
@@ -60,10 +60,10 @@ class InvoiceCharacterizationTest {
 
     @Test
     void generateInvoiceDisplaysCorporateTaxIdAndHidesZeroDiscount() {
-        customer.customerType = 4;
-        customer.taxId = "01.234.567.8-901.000";
-        order.discount = 0;
-        order.isGift = false;
+        customer.setCustomerType(4);
+        customer.setTaxId("01.234.567.8-901.000");
+        order.setDiscount(0);
+        order.setGift(false);
 
         String output = invoice.generateInvoice(order, customer);
 
