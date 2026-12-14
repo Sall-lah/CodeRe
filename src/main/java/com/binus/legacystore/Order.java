@@ -155,6 +155,27 @@ public class Order {
         this.status = status;
     }
 
+    /** Updates order status using the strongly typed OrderStatus enum. */
+    public void setOrderStatus(OrderStatus orderStatus) {
+        this.status = orderStatus.name();
+    }
+
+    /** Returns whether this order can still be cancelled (not yet shipped or delivered). */
+    public boolean canCancel() {
+        OrderStatus current = OrderStatus.fromName(status);
+        return current != OrderStatus.SHIPPED && current != OrderStatus.DELIVERED;
+    }
+
+    /** Returns whether this order is ready to ship (must currently be PAID). */
+    public boolean canShip() {
+        return OrderStatus.fromName(status) == OrderStatus.PAID;
+    }
+
+    /** Returns whether this order has been cancelled. */
+    public boolean isCancelled() {
+        return OrderStatus.fromName(status) == OrderStatus.CANCELLED;
+    }
+
     /** Returns whether this order is marked as a gift. */
     public boolean isGift() {
         return isGift;

@@ -22,7 +22,7 @@ public class ReportGenerator {
         int orderCount = 0;
 
         for (Order o : orders) {
-            if (!o.getStatus().equals("CANCELLED")) {
+            if (!o.isCancelled()) {
                 totalSales += o.getTotal();
                 totalDiscount += o.getDiscount();
                 totalTax += o.getTax();

@@ -49,9 +49,7 @@ public class EmailService {
         body.append("Payment Method: ").append(order.getPaymentType()).append("\n");
         body.append("Shipping Method: ").append(order.getShippingMethod()).append("\n");
         body.append("Shipping To:\n");
-        body.append("  ").append(customer.getStreet()).append("\n");
-        body.append("  ").append(customer.getCity()).append(", ").append(customer.getPostalCode()).append("\n");
-        body.append("  ").append(customer.getCountry()).append("\n");
+        body.append(customer.formatShippingAddress());
         if (order.isGift()) {
             body.append("\nGift Message: ").append(order.getGiftMessage()).append("\n");
         }
