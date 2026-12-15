@@ -1,13 +1,13 @@
 package com.binus.legacystore;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Coordinates customer orders, inventory updates, payments, and order lifecycle transitions.
+ * Coordinates customer orders, delegating inventory, pricing, shipping, payment,
+ * and notifications to dedicated collaborator services.
  */
 public class OrderManager {
 
@@ -17,10 +17,17 @@ public class OrderManager {
 
     private int nextOrderId = 1001;
 
+    private final InventoryManager inventoryManager = new InventoryManager(products);
+    private final DiscountCalculator discountCalculator = new DiscountCalculator();
+    private final ShippingCalculator shippingCalculator = new ShippingCalculator();
+    private final PaymentProcessor paymentProcessor = new PaymentProcessor();
     private final EmailService emailService = new EmailService();
     private final Logger logger = new Logger("[ORDER]");
 
-    /** Creates and processes a customer order, reserving stock and charging payment. */
+    /**
+     * Convenience overload preserving the legacy 7-parameter signature while delegating to
+     * {@link #createOrder(OrderRequest)}.
+     */
     public Order createOrder(int customerId,
                              Map<Integer, Integer> productQuantities,
                              String paymentType,
@@ -28,7 +35,47 @@ public class OrderManager {
                              String couponCode,
                              boolean isGift,
                              String giftMessage) {
+        return createOrder(new OrderRequest(
+            customerId, productQuantities, paymentType, shippingMethod, couponCode, isGift, giftMessage));
+    }
 
+    /**
+     * Creates and processes a customer order from an {@link OrderRequest}, reserving stock,
+     * computing totals, charging payment, and rolling back stock on failure.
+     */
+    public Order createOrder(OrderRequest request) {
+        Customer customer = validateActiveCustomer(request.getCustomerId());
+        if (customer == null) {
+            return null;
+        }
+
+        Order order = new Order();
+        order.setOrderId(nextOrderId++);
+        order.setCustomerId(request.getCustomerId());
+
+        double totalWeight = reserveOrderItems(order, request.getProductQuantities());
+        if (order.getItems().isEmpty()) {
+            logger.log("ERROR: No valid items in order");
+            return null;
+        }
+
+        double subtotal = calculateOrderSubtotal(order);
+        double discount = discountCalculator.calculateTotalDiscount(customer, subtotal, request.getCouponCode());
+        double shipping = calculateShipping(request.getShippingMethod(), totalWeight, request.getCouponCode());
+        double tax = calculateTax(subtotal, discount);
+        double total = subtotal - discount + shipping + tax;
+
+        if (!paymentProcessor.processPayment(request.getPaymentType(), customer, total)) {
+            rollbackReservedItems(order);
+            logger.log("Payment failed for order");
+            return null;
+        }
+
+        finalizeOrder(order, customer, subtotal, discount, shipping, tax, total, request);
+        return order;
+    }
+
+    private Customer validateActiveCustomer(int customerId) {
         Customer customer = findCustomer(customerId);
         if (customer == null) {
             logger.log("ERROR: Customer not found: " + customerId);
@@ -38,19 +85,16 @@ public class OrderManager {
             logger.log("ERROR: Customer is inactive");
             return null;
         }
+        return customer;
+    }
 
-        Order order = new Order();
-        order.setOrderId(nextOrderId++);
-        order.setCustomerId(customerId);
-
-        double subtotal = 0;
+    private double reserveOrderItems(Order order, Map<Integer, Integer> productQuantities) {
         double totalWeight = 0;
-
         for (Map.Entry<Integer, Integer> entry : productQuantities.entrySet()) {
             int productId = entry.getKey();
             int quantity = entry.getValue();
 
-            Product product = findProduct(productId);
+            Product product = inventoryManager.findById(productId);
             if (product == null) {
                 logger.log("Product not found: " + productId);
                 continue;
@@ -59,122 +103,64 @@ public class OrderManager {
                 logger.log("Product not available: " + product.getName());
                 continue;
             }
-            if (product.getStockQuantity() < quantity) {
+            if (!inventoryManager.isInStock(productId, quantity)) {
                 logger.log("Insufficient stock for: " + product.getName());
                 continue;
             }
 
-            OrderItem item = new OrderItem(productId, product.getName(), quantity, product.getPrice());
-            order.addItem(item);
-
-            subtotal += item.getSubtotal();
+            order.addItem(new OrderItem(productId, product.getName(), quantity, product.getPrice()));
             totalWeight += product.getWeight() * quantity;
-
-            product.adjustStock(-quantity);
+            inventoryManager.reduceStock(productId, quantity);
         }
+        return totalWeight;
+    }
 
-        if (order.getItems().isEmpty()) {
-            logger.log("ERROR: No valid items in order");
-            return null;
+    private double calculateOrderSubtotal(Order order) {
+        double subtotal = 0;
+        for (OrderItem item : order.getItems()) {
+            subtotal += item.getSubtotal();
         }
+        return subtotal;
+    }
 
-        double discount = 0;
-        if (customer.getCustomerType() == 1) {
-            discount = 0;
-        } else if (customer.getCustomerType() == 2) {
-            discount = subtotal * 0.05;
-        } else if (customer.getCustomerType() == 3) {
-            discount = subtotal * 0.10;
-            if (subtotal > 1000000) {
-                discount = subtotal * 0.15;
-            }
-        } else if (customer.getCustomerType() == 4) {
-            discount = subtotal * 0.08;
-            if (subtotal > 5000000) {
-                discount = subtotal * 0.12;
-            }
+    private double calculateShipping(String shippingMethod, double totalWeight, String couponCode) {
+        if ("FREESHIP".equals(couponCode)) {
+            return 0;
         }
+        return shippingCalculator.calculateShipping(shippingMethod, totalWeight);
+    }
 
-        if (couponCode != null && !couponCode.isEmpty()) {
-            if (couponCode.equals("DISKON10")) {
-                discount += subtotal * 0.10;
-            } else if (couponCode.equals("DISKON20")) {
-                discount += subtotal * 0.20;
-            } else if (couponCode.equals("FREESHIP")) {
-                // free shipping handled below
-            } else if (couponCode.equals("NEWUSER")) {
-                if (customer.getYearJoined() == Calendar.getInstance().get(Calendar.YEAR)) {
-                    discount += subtotal * 0.15;
-                }
-            }
+    private double calculateTax(double subtotal, double discount) {
+        return Math.max(0, subtotal - discount) * SystemConstants.TAX_RATE;
+    }
+
+    private void rollbackReservedItems(Order order) {
+        for (OrderItem item : order.getItems()) {
+            inventoryManager.restoreStock(item.getProductId(), item.getQuantity());
         }
+    }
 
-        double shipping = 0;
-        if (shippingMethod.equals("REGULAR")) {
-            shipping = totalWeight * 5000;
-            if (shipping < 15000) shipping = 15000;
-        } else if (shippingMethod.equals("EXPRESS")) {
-            shipping = totalWeight * 10000;
-            if (shipping < 25000) shipping = 25000;
-        } else if (shippingMethod.equals("OVERNIGHT")) {
-            shipping = totalWeight * 20000;
-            if (shipping < 50000) shipping = 50000;
-        } else if (shippingMethod.equals("PICKUP")) {
-            shipping = 0;
-        }
-        if (couponCode != null && couponCode.equals("FREESHIP")) {
-            shipping = 0;
-        }
-
-        double tax = (subtotal - discount) * SystemConstants.TAX_RATE;
-        double total = subtotal - discount + shipping + tax;
-
-        boolean paymentSuccess = false;
-        if (paymentType.equals("CASH")) {
-            paymentSuccess = true;
-        } else if (paymentType.equals("CREDIT_CARD")) {
-            paymentSuccess = total <= 100000000;
-        } else if (paymentType.equals("BANK_TRANSFER")) {
-            paymentSuccess = true;
-        } else if (paymentType.equals("E_WALLET")) {
-            paymentSuccess = total <= 20000000;
-        } else {
-            logger.log("Unknown payment type: " + paymentType);
-            return null;
-        }
-
-        if (!paymentSuccess) {
-            for (OrderItem item : order.getItems()) {
-                Product p = findProduct(item.getProductId());
-                if (p != null) {
-                    p.adjustStock(item.getQuantity());
-                }
-            }
-            logger.log("Payment failed for order");
-            return null;
-        }
-
+    private void finalizeOrder(Order order, Customer customer,
+                               double subtotal, double discount, double shipping, double tax, double total,
+                               OrderRequest request) {
         order.setSubtotal(subtotal);
         order.setDiscount(discount);
         order.setShipping(shipping);
         order.setTax(tax);
         order.setTotal(total);
-        order.setPaymentType(paymentType);
-        order.setShippingMethod(shippingMethod);
-        order.setCouponCode(couponCode);
-        order.setStatus("PAID");
-        order.setGift(isGift);
-        order.setGiftMessage(giftMessage);
+        order.setPaymentType(request.getPaymentType());
+        order.setShippingMethod(request.getShippingMethod());
+        order.setCouponCode(request.getCouponCode());
+        order.setOrderStatus(OrderStatus.PAID);
+        order.setGift(request.isGift());
+        order.setGiftMessage(request.getGiftMessage());
 
         customer.adjustTotalSpent(total);
         customer.addOrderToHistory(order.getOrderId());
-
         orders.add(order);
 
         emailService.sendOrderConfirmation(customer, order);
-
         logger.log("Order created: " + order.getOrderId() + " for " + customer.getName());
-        return order;
     }
 
     /** Registers a customer in the store directory. */
@@ -195,12 +181,9 @@ public class OrderManager {
         return null;
     }
 
-    /** Finds a catalog product by ID, or returns null if absent. */
+    /** Finds a catalog product by ID through InventoryManager, or returns null if absent. */
     public Product findProduct(int productId) {
-        for (Product p : products) {
-            if (p.getProductId() == productId) return p;
-        }
-        return null;
+        return inventoryManager.findById(productId);
     }
 
     /** Finds a recorded order by ID, or returns null if absent. */
@@ -223,12 +206,7 @@ public class OrderManager {
             return false;
         }
 
-        for (OrderItem item : order.getItems()) {
-            Product p = findProduct(item.getProductId());
-            if (p != null) {
-                p.adjustStock(item.getQuantity());
-            }
-        }
+        rollbackReservedItems(order);
 
         Customer c = findCustomer(order.getCustomerId());
         if (c != null) {
