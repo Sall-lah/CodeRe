@@ -1,32 +1,26 @@
 package com.binus.legacystore;
 
+import java.util.List;
+
 /**
- * Calculates shipping costs and delivery time estimates by shipping method and weight.
+ * Calculates shipping costs and delivery estimates by delegating to {@link ShippingMethod} strategies.
  */
 public class ShippingCalculator {
 
-    /** Calculates shipping fee based on delivery method and total package weight in kg. */
+    private static final double FALLBACK_RATE_PER_KG = 5_000;
+    private static final int FALLBACK_DELIVERY_DAYS = 7;
+
+    /** Calculates shipping cost via the resolved {@link ShippingMethod} strategy. */
     public double calculateShipping(String method, double totalWeight) {
-        double cost = 0;
-        if (method.equals("REGULAR")) {
-            cost = totalWeight * 5000;
-            if (cost < 15000) cost = 15000;
-        } else if (method.equals("EXPRESS")) {
-            cost = totalWeight * 10000;
-            if (cost < 25000) cost = 25000;
-        } else if (method.equals("OVERNIGHT")) {
-            cost = totalWeight * 20000;
-            if (cost < 50000) cost = 50000;
-        } else if (method.equals("PICKUP")) {
-            cost = 0;
-        } else {
-            cost = totalWeight * 5000;
+        ShippingMethod strategy = ShippingMethod.fromCode(method);
+        if (strategy != null) {
+            return strategy.calculateCost(totalWeight);
         }
-        return cost;
+        return totalWeight * FALLBACK_RATE_PER_KG;
     }
 
     /** Computes total order weight from the product catalog and calculates shipping cost. */
-    public double calculateShippingForOrder(Order order, java.util.List<Product> productCatalog) {
+    public double calculateShippingForOrder(Order order, List<Product> productCatalog) {
         double totalWeight = 0;
         for (OrderItem item : order.getItems()) {
             for (Product p : productCatalog) {
@@ -39,12 +33,9 @@ public class ShippingCalculator {
         return calculateShipping(order.getShippingMethod(), totalWeight);
     }
 
-    /** Returns the estimated delivery time in business days for the given method. */
+    /** Returns estimated delivery days via the resolved {@link ShippingMethod} strategy. */
     public int getEstimatedDeliveryDays(String method) {
-        if (method.equals("REGULAR")) return 5;
-        if (method.equals("EXPRESS")) return 2;
-        if (method.equals("OVERNIGHT")) return 1;
-        if (method.equals("PICKUP")) return 0;
-        return 7;
+        ShippingMethod strategy = ShippingMethod.fromCode(method);
+        return strategy != null ? strategy.getEstimatedDeliveryDays() : FALLBACK_DELIVERY_DAYS;
     }
 }

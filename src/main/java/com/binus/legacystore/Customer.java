@@ -211,12 +211,14 @@ public class Customer {
              + "  " + country + "\n";
     }
 
+    /** Returns the strongly typed CustomerType strategy for this customer, or null if unknown. */
+    public CustomerType getCustomerTypeEnum() {
+        return CustomerType.fromCode(customerType);
+    }
+
     /** Returns the human-readable label for this customer's tier. */
     public String getCustomerTypeLabel() {
-        if (customerType == 1) return "REGULAR";
-        if (customerType == 2) return "MEMBER";
-        if (customerType == 3) return "VIP";
-        if (customerType == 4) return "CORPORATE";
-        return "UNKNOWN";
+        CustomerType type = getCustomerTypeEnum();
+        return type != null ? type.getLabel() : "UNKNOWN";
     }
 }

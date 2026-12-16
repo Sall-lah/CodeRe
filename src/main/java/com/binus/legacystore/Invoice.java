@@ -69,15 +69,9 @@ public class Invoice {
     }
 
     private void appendTierBanner(StringBuilder sb, Customer customer) {
-        if (customer.getCustomerType() == 3) {
-            sb.append(">>> VIP CUSTOMER <<<\n");
-        } else if (customer.getCustomerType() == 2) {
-            sb.append(">>> MEMBER <<<\n");
-        } else if (customer.getCustomerType() == 4) {
-            sb.append(">>> CORPORATE CUSTOMER <<<\n");
-            if (customer.getTaxId() != null) {
-                sb.append("Tax ID: ").append(customer.getTaxId()).append("\n");
-            }
+        CustomerType type = customer.getCustomerTypeEnum();
+        if (type != null) {
+            sb.append(type.getInvoiceBanner(customer.getTaxId()));
         }
     }
 

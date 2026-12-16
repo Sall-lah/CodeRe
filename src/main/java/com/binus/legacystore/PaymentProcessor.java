@@ -1,59 +1,37 @@
 package com.binus.legacystore;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
- * Processes customer payments according to the chosen payment type and transaction limits.
+ * Context and Simple Factory resolving {@link PaymentStrategy} implementations by payment type,
+ * replacing the legacy if/else chain and inconsistent method signatures.
  */
 public class PaymentProcessor {
 
     private final Logger logger = new Logger("[PAY]");
+    private final Map<String, PaymentStrategy> strategies = new HashMap<>();
 
-    /** Routes payment execution to the handler matching the given payment type. */
+    /** Registers the four default store payment strategies. */
+    public PaymentProcessor() {
+        registerStrategy("CASH", new CashPaymentStrategy());
+        registerStrategy("CREDIT_CARD", new CreditCardPaymentStrategy());
+        registerStrategy("BANK_TRANSFER", new BankTransferPaymentStrategy());
+        registerStrategy("E_WALLET", new EWalletPaymentStrategy());
+    }
+
+    /** Registers or replaces a payment strategy so new payment channels stay Open/Closed. */
+    public void registerStrategy(String paymentType, PaymentStrategy strategy) {
+        strategies.put(paymentType, strategy);
+    }
+
+    /** Resolves and executes the payment strategy registered for the given payment type. */
     public boolean processPayment(String paymentType, Customer customer, double amount) {
-        boolean success;
-        if (paymentType.equals("CASH")) {
-            success = processCash(amount);
-        } else if (paymentType.equals("CREDIT_CARD")) {
-            success = processCreditCard(customer, amount);
-        } else if (paymentType.equals("BANK_TRANSFER")) {
-            success = processBankTransfer(customer);
-        } else if (paymentType.equals("E_WALLET")) {
-            success = handleEWallet(amount, customer);
-        } else {
+        PaymentStrategy strategy = strategies.get(paymentType);
+        if (strategy == null) {
             logger.log("Unknown payment type: " + paymentType);
-            success = false;
-        }
-        return success;
-    }
-
-    /** Processes an immediate cash payment. */
-    public boolean processCash(double amount) {
-        logger.log("Processing CASH payment of Rp " + amount);
-        return true;
-    }
-
-    /** Processes a credit card payment while enforcing the Rp 100,000,000 limit. */
-    public boolean processCreditCard(Customer customer, double amount) {
-        logger.log("Processing CREDIT_CARD payment for " + customer.getName() + " of Rp " + amount);
-        if (amount > 100000000) {
-            logger.log("Amount exceeds credit card limit");
             return false;
         }
-        return true;
-    }
-
-    /** Processes a bank transfer payment. */
-    public boolean processBankTransfer(Customer customer) {
-        logger.log("Processing BANK_TRANSFER for " + customer.getName());
-        return true;
-    }
-
-    /** Processes an e-wallet payment while enforcing the Rp 20,000,000 limit. */
-    public boolean handleEWallet(double amount, Customer customer) {
-        logger.log("Handling E_WALLET payment of Rp " + amount + " for " + customer.getName());
-        if (amount > 20000000) {
-            logger.log("Amount exceeds e-wallet limit");
-            return false;
-        }
-        return true;
+        return strategy.pay(customer, amount, logger);
     }
 }

@@ -1,58 +1,47 @@
 package com.binus.legacystore;
 
+import java.util.Calendar;
+
 /**
- * Calculates customer-tier discounts and coupon discounts for an order subtotal.
+ * Calculates customer-tier discounts (via {@link CustomerType} strategy) and coupon discounts.
  */
 public class DiscountCalculator {
 
-    /** Calculates the tier-based discount granted to a customer for the given subtotal. */
+    private static final double COUPON_DISKON10_RATE = 0.10;
+    private static final double COUPON_DISKON20_RATE = 0.20;
+    private static final double COUPON_NEWUSER_RATE = 0.15;
+    private static final double COUPON_VIPONLY_RATE = 0.25;
+    private static final double COUPON_CORPORATE5_RATE = 0.05;
+
+    /** Delegates tier-based discount computation to the customer's {@link CustomerType} strategy. */
     public double calculateCustomerDiscount(Customer customer, double subtotal) {
-        double discount = 0;
-        if (customer.getCustomerType() == 1) {
-            discount = 0;
-        } else if (customer.getCustomerType() == 2) {
-            discount = subtotal * 0.05;
-        } else if (customer.getCustomerType() == 3) {
-            discount = subtotal * 0.10;
-            if (subtotal > 1000000) {
-                discount = subtotal * 0.15;
-            }
-        } else if (customer.getCustomerType() == 4) {
-            discount = subtotal * 0.08;
-            if (subtotal > 5000000) {
-                discount = subtotal * 0.12;
-            }
-        }
-        return discount;
+        CustomerType type = customer.getCustomerTypeEnum();
+        return type != null ? type.calculateDiscount(subtotal) : 0;
     }
 
     /** Calculates promotional coupon discount based on coupon code and customer eligibility. */
     public double calculateCouponDiscount(String couponCode, double subtotal, Customer customer) {
-        if (couponCode == null || couponCode.isEmpty()) return 0;
-
-        if (couponCode.equals("DISKON10")) {
-            return subtotal * 0.10;
-        } else if (couponCode.equals("DISKON20")) {
-            return subtotal * 0.20;
-        } else if (couponCode.equals("FREESHIP")) {
-            return 0;
-        } else if (couponCode.equals("NEWUSER")) {
-            if (customer.getYearJoined() == java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)) {
-                return subtotal * 0.15;
-            }
-            return 0;
-        } else if (couponCode.equals("VIPONLY")) {
-            if (customer.getCustomerType() == 3) {
-                return subtotal * 0.25;
-            }
-            return 0;
-        } else if (couponCode.equals("CORPORATE5")) {
-            if (customer.getCustomerType() == 4) {
-                return subtotal * 0.05;
-            }
+        if (couponCode == null || couponCode.isEmpty()) {
             return 0;
         }
-        return 0;
+        CustomerType type = customer.getCustomerTypeEnum();
+        switch (couponCode) {
+            case "DISKON10":
+                return subtotal * COUPON_DISKON10_RATE;
+            case "DISKON20":
+                return subtotal * COUPON_DISKON20_RATE;
+            case "FREESHIP":
+                return 0;
+            case "NEWUSER":
+                int currentYear = Calendar.getInstance().get(Calendar.YEAR);
+                return customer.getYearJoined() == currentYear ? subtotal * COUPON_NEWUSER_RATE : 0;
+            case "VIPONLY":
+                return type == CustomerType.VIP ? subtotal * COUPON_VIPONLY_RATE : 0;
+            case "CORPORATE5":
+                return type == CustomerType.CORPORATE ? subtotal * COUPON_CORPORATE5_RATE : 0;
+            default:
+                return 0;
+        }
     }
 
     /** Combines customer-tier discount and coupon discount for an order. */
@@ -63,7 +52,9 @@ public class DiscountCalculator {
 
     /** Checks whether the given coupon code is recognized by the store. */
     public boolean isCouponValid(String couponCode) {
-        if (couponCode == null) return false;
+        if (couponCode == null) {
+            return false;
+        }
         return couponCode.equals("DISKON10") || couponCode.equals("DISKON20")
             || couponCode.equals("FREESHIP") || couponCode.equals("NEWUSER")
             || couponCode.equals("VIPONLY") || couponCode.equals("CORPORATE5");
