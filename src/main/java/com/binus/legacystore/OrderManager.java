@@ -23,6 +23,7 @@ public class OrderManager {
     private final PaymentProcessor paymentProcessor = new PaymentProcessor();
     private final EmailService emailService = new EmailService();
     private final Logger logger = new Logger("[ORDER]");
+    private boolean doublePointsEnabled = false;
 
     /**
      * Convenience overload preserving the legacy 7-parameter signature while delegating to
@@ -161,6 +162,16 @@ public class OrderManager {
 
         emailService.sendOrderConfirmation(customer, order);
         logger.log("Order created: " + order.getOrderId() + " for " + customer.getName());
+    }
+
+    /** Enables or disables the global double-points promotion (FR-3). */
+    public void setDoublePointsEnabled(boolean enabled) {
+        this.doublePointsEnabled = enabled;
+    }
+
+    /** Returns whether the global double-points promotion is currently active. */
+    public boolean isDoublePointsEnabled() {
+        return doublePointsEnabled;
     }
 
     /** Registers a customer in the store directory. */

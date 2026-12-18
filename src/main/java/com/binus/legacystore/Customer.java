@@ -29,6 +29,7 @@ public class Customer {
     private String contactPerson;
 
     private final List<Integer> orderHistory = new ArrayList<>();
+    private final LoyaltyAccount loyaltyAccount = new LoyaltyAccount();
 
     /** Creates an empty customer record for manual population. */
     public Customer() {
@@ -199,6 +200,16 @@ public class Customer {
     /** Records a completed order ID in the customer's history. */
     public void addOrderToHistory(int orderId) {
         this.orderHistory.add(orderId);
+    }
+
+    /** Returns the customer's current loyalty points balance (FR-1). */
+    public int getLoyaltyPoints() {
+        return loyaltyAccount.getBalance();
+    }
+
+    /** Returns the encapsulated loyalty account tracking balance and lifetime statistics. */
+    public LoyaltyAccount getLoyaltyAccount() {
+        return loyaltyAccount;
     }
 
     /**
