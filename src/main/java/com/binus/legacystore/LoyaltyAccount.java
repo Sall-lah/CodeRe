@@ -2,6 +2,7 @@ package com.binus.legacystore;
 
 /**
  * Encapsulates a customer's loyalty points balance and lifetime earning/redemption totals.
+ * Note: points would expire after 1 year in production.
  */
 public class LoyaltyAccount {
 
@@ -24,23 +25,39 @@ public class LoyaltyAccount {
         return lifetimeRedeemed;
     }
 
-    /** Credits newly earned points to the account. */
+    /** Credits newly earned points to the balance and lifetime earned counter. */
     public void addEarnedPoints(int points) {
-        // Stub for TDD Red phase
+        if (points <= 0) {
+            return;
+        }
+        this.balance += points;
+        this.lifetimeEarned += points;
     }
 
-    /** Deducts redeemed points from the account. */
+    /** Deducts redeemed points from the balance and records them in lifetime redeemed. */
     public void deductRedeemedPoints(int points) {
-        // Stub for TDD Red phase
+        if (points <= 0) {
+            return;
+        }
+        this.balance -= points;
+        this.lifetimeRedeemed += points;
     }
 
-    /** Reverses earned points when an order is cancelled. */
+    /** Reverses earned points when an order is cancelled so lifetime earned stays reconciled. */
     public void revokeEarnedPoints(int points) {
-        // Stub for TDD Red phase
+        if (points <= 0) {
+            return;
+        }
+        this.balance = Math.max(0, this.balance - points);
+        this.lifetimeEarned = Math.max(0, this.lifetimeEarned - points);
     }
 
     /** Restores redeemed points when an order fails or is cancelled. */
     public void restoreRedeemedPoints(int points) {
-        // Stub for TDD Red phase
+        if (points <= 0) {
+            return;
+        }
+        this.balance += points;
+        this.lifetimeRedeemed = Math.max(0, this.lifetimeRedeemed - points);
     }
 }

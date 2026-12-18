@@ -6,14 +6,14 @@ package com.binus.legacystore;
  */
 public enum CustomerType {
 
-    REGULAR(1, "REGULAR") {
+    REGULAR(1, "REGULAR", 1.0) {
         @Override
         public double calculateDiscount(double subtotal) {
             return 0;
         }
     },
 
-    MEMBER(2, "MEMBER") {
+    MEMBER(2, "MEMBER", 1.5) {
         private static final double MEMBER_DISCOUNT_RATE = 0.05;
 
         @Override
@@ -32,7 +32,7 @@ public enum CustomerType {
         }
     },
 
-    VIP(3, "VIP") {
+    VIP(3, "VIP", 2.0) {
         private static final double STANDARD_RATE = 0.10;
         private static final double HIGH_TIER_RATE = 0.15;
 
@@ -55,7 +55,7 @@ public enum CustomerType {
         }
     },
 
-    CORPORATE(4, "CORPORATE") {
+    CORPORATE(4, "CORPORATE", 1.2) {
         private static final double STANDARD_RATE = 0.08;
         private static final double HIGH_TIER_RATE = 0.12;
 
@@ -79,10 +79,17 @@ public enum CustomerType {
 
     private final int code;
     private final String label;
+    private final double loyaltyPointsRate;
 
-    CustomerType(int code, String label) {
+    CustomerType(int code, String label, double loyaltyPointsRate) {
         this.code = code;
         this.label = label;
+        this.loyaltyPointsRate = loyaltyPointsRate;
+    }
+
+    /** Returns loyalty points earned per Rp 10,000 spent for this customer tier. */
+    public double getLoyaltyPointsRate() {
+        return loyaltyPointsRate;
     }
 
     /** Calculates the tier-specific merchandise discount for the given subtotal. */

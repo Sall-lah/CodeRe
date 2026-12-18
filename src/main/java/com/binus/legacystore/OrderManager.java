@@ -21,9 +21,9 @@ public class OrderManager {
     private final DiscountCalculator discountCalculator = new DiscountCalculator();
     private final ShippingCalculator shippingCalculator = new ShippingCalculator();
     private final PaymentProcessor paymentProcessor = new PaymentProcessor();
+    private final LoyaltyService loyaltyService = new LoyaltyService();
     private final EmailService emailService = new EmailService();
     private final Logger logger = new Logger("[ORDER]");
-    private boolean doublePointsEnabled = false;
 
     /**
      * Convenience overload preserving the legacy 7-parameter signature while delegating to
@@ -158,6 +158,7 @@ public class OrderManager {
 
         customer.adjustTotalSpent(total);
         customer.addOrderToHistory(order.getOrderId());
+        loyaltyService.awardPointsForOrder(customer, order);
         orders.add(order);
 
         emailService.sendOrderConfirmation(customer, order);
@@ -166,12 +167,12 @@ public class OrderManager {
 
     /** Enables or disables the global double-points promotion (FR-3). */
     public void setDoublePointsEnabled(boolean enabled) {
-        this.doublePointsEnabled = enabled;
+        loyaltyService.setDoublePointsEnabled(enabled);
     }
 
     /** Returns whether the global double-points promotion is currently active. */
     public boolean isDoublePointsEnabled() {
-        return doublePointsEnabled;
+        return loyaltyService.isDoublePointsEnabled();
     }
 
     /** Registers a customer in the store directory. */

@@ -33,6 +33,8 @@ public class Order {
     private Date shippedDate;
 
     private String couponCode;
+    private int pointsEarned;
+    private int pointsRedeemed;
 
     /** Initializes a new order with the current timestamp and PENDING status. */
     public Order() {
@@ -224,5 +226,25 @@ public class Order {
     /** Sets the coupon code applied to the order. */
     public void setCouponCode(String couponCode) {
         this.couponCode = couponCode;
+    }
+
+    /** Returns the loyalty points earned from this order. */
+    public int getPointsEarned() {
+        return pointsEarned;
+    }
+
+    /** Sets the loyalty points earned from this order. */
+    public void setPointsEarned(int pointsEarned) {
+        this.pointsEarned = pointsEarned;
+    }
+
+    /** Returns the loyalty points redeemed on this order. */
+    public int getPointsRedeemed() {
+        return pointsRedeemed;
+    }
+
+    /** Sets the loyalty points redeemed on this order. */
+    public void setPointsRedeemed(int pointsRedeemed) {
+        this.pointsRedeemed = pointsRedeemed;
     }
 }
