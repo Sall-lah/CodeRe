@@ -76,12 +76,23 @@ public class OrderManager {
         }
 
         double subtotal = calculateOrderSubtotal(order);
-        double discount = discountCalculator.calculateTotalDiscount(customer, subtotal, request.getCouponCode());
+        int pointsToRedeem = request.getPointsToRedeem();
+        if (!loyaltyService.isValidRedemption(customer, subtotal, pointsToRedeem)) {
+            rollbackReservedItems(order);
+            logger.log("ERROR: Invalid loyalty points redemption: " + pointsToRedeem);
+            return null;
+        }
+
+        double redemptionDiscount = loyaltyService.calculateRedemptionDiscount(pointsToRedeem);
+        double discount = discountCalculator.calculateTotalDiscount(
+            customer, subtotal, request.getCouponCode(), redemptionDiscount);
         double shipping = calculateShipping(request.getShippingMethod(), totalWeight, request.getCouponCode());
         double tax = calculateTax(subtotal, discount);
-        double total = subtotal - discount + shipping + tax;
+        double total = Math.max(0, subtotal - discount) + shipping + tax;
 
+        loyaltyService.deductRedeemedPoints(customer, order, pointsToRedeem);
         if (!paymentProcessor.processPayment(request.getPaymentType(), customer, total)) {
+            loyaltyService.restoreRedeemedPoints(customer, order);
             rollbackReservedItems(order);
             logger.log("Payment failed for order");
             return null;
