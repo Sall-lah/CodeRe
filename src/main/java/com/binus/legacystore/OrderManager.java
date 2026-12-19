@@ -37,7 +37,22 @@ public class OrderManager {
                              boolean isGift,
                              String giftMessage) {
         return createOrder(new OrderRequest(
-            customerId, productQuantities, paymentType, shippingMethod, couponCode, isGift, giftMessage));
+            customerId, productQuantities, paymentType, shippingMethod, couponCode, isGift, giftMessage, 0));
+    }
+
+    /**
+     * Convenience overload accepting loyalty points to redeem (FR-4).
+     */
+    public Order createOrder(int customerId,
+                             Map<Integer, Integer> productQuantities,
+                             String paymentType,
+                             String shippingMethod,
+                             String couponCode,
+                             boolean isGift,
+                             String giftMessage,
+                             int pointsToRedeem) {
+        return createOrder(new OrderRequest(
+            customerId, productQuantities, paymentType, shippingMethod, couponCode, isGift, giftMessage, pointsToRedeem));
     }
 
     /**
