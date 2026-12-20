@@ -249,6 +249,7 @@ public class OrderManager {
         Customer c = findCustomer(order.getCustomerId());
         if (c != null) {
             c.adjustTotalSpent(-order.getTotal());
+            loyaltyService.reversePointsForCancellation(c, order);
         }
 
         order.setOrderStatus(OrderStatus.CANCELLED);
