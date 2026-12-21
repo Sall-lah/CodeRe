@@ -103,6 +103,8 @@ public class Invoice {
         sb.append("Payment Method: ").append(order.getPaymentType()).append("\n");
         sb.append("Shipping Method: ").append(order.getShippingMethod()).append("\n");
         sb.append("Status: ").append(order.getStatus()).append("\n");
+        sb.append("Points Redeemed: ").append(order.getPointsRedeemed()).append("\n");
+        sb.append("Points Earned: ").append(order.getPointsEarned()).append("\n");
         if (order.isGift()) {
             sb.append("\n*** GIFT ORDER ***\n");
             sb.append("Gift Message: ").append(order.getGiftMessage()).append("\n");
